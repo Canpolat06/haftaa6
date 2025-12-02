@@ -1,0 +1,45 @@
+import tensorflow as tf
+import numpy as np
+from tensorflow.keras.applications import VGG16
+
+# 1. VERİYİ YÜKLE
+(x_train, y_train), (x_test, y_test) = tf.keras.datasets.cifar10.load_data()
+x_train, x_test = x_train / 255.0, x_test / 255.0
+
+# 2. HAZIR BEYNİ ÇAĞIR (VGG16)
+# include_top=False: "Karar verme kısmını alma, sadece görme kısmını (gözlerini) ver."
+# weights='imagenet': "Daha önce öğrendiğin milyonlarca ağırlığı kullan, sıfırdan başlama."
+base_model = VGG16(weights='imagenet', include_top=False, input_shape=(32, 32, 3))
+
+# 3. DONDURMA İŞLEMİ (Freeze)
+# VGG16'nın ağırlıklarını kilitliyoruz ki bizim eğitimimizle bozulmasın.
+base_model.trainable = False
+
+# 4. KENDİ MODELİMİZİ MONTE EDELİM
+model = tf.keras.models.Sequential([
+    # VGG16'yı en başa koyuyoruz (Gözler)
+    base_model,
+    
+    # Kendi karar mekanizmamız (Beyin)
+    tf.keras.layers.Flatten(),
+    tf.keras.layers.Dense(256, activation='relu'),
+    tf.keras.layers.Dropout(0.5), # Ezberlemeyi önlemek için %50'sini kapat
+    tf.keras.layers.Dense(10) # 10 sınıf için çıktı
+])
+
+# 5. DERLEME
+model.compile(optimizer='adam',
+              loss=tf.keras.losses.SparseCategoricalCrossentropy(from_logits=True),
+              metrics=['accuracy'])
+
+# Modelin yapısına bak: 14 Milyon parametre var ama biz sadece son kısmı eğiteceğiz.
+model.summary()
+
+# 6. EĞİTİM (Bu sefer devler ligindeyiz)
+print("Transfer Learning Başlıyor...")
+history = model.fit(x_train, y_train, epochs=10, validation_data=(x_test, y_test))
+
+# 7. TEST
+print("\n--- Test Sonucu ---")
+test_loss, test_acc = model.evaluate(x_test, y_test, verbose=2)
+print(f"Yeni Başarı Oranı: {test_acc:.4f}")
